@@ -64,8 +64,8 @@ src/main/resources/
 ### 1. Clone the repository
 
 ```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
-cd independentmakersmarketplace
+git clone https://github.com/dhairyagupta07/IndependentMakersMarketplace
+cd IndependentMakersMarketplace
 ```
 
 ### 2. Create the PostgreSQL database
