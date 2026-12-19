@@ -7,6 +7,7 @@ import edu.sst.independentmakersmarketplace.repository.ProductRepository;
 import edu.sst.independentmakersmarketplace.repository.SellerProfileRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import edu.sst.independentmakersmarketplace.exception.ResourceNotFoundException;
 
 import java.util.HashSet;
 import java.util.List;
@@ -105,12 +106,12 @@ public class ProductService {
 
     private SellerProfile getOwnerOrThrow(Long ownerId) {
         return sellerProfileRepository.findById(ownerId)
-                .orElseThrow(() -> new IllegalArgumentException("Seller profile not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Seller profile not found"));
     }
 
     private Product getProductOrThrow(Long id) {
         return productRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Product not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
     }
 
     private ProductResponse toResponse(Product product) {

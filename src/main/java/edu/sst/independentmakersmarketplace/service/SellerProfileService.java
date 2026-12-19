@@ -5,6 +5,8 @@ import edu.sst.independentmakersmarketplace.entity.SellerProfile;
 import edu.sst.independentmakersmarketplace.repository.SellerProfileRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import edu.sst.independentmakersmarketplace.exception.ResourceNotFoundException;
+import edu.sst.independentmakersmarketplace.exception.DuplicateResourceException;
 
 import java.util.HashSet;
 import java.util.List;
@@ -21,7 +23,7 @@ public class SellerProfileService {
 
     public SellerProfileResponse create(SellerProfileCreateRequest request) {
         if (sellerProfileRepository.findByEmailIgnoreCase(request.contactEmail()).isPresent()) {
-            throw new IllegalArgumentException("Contact email already exists");
+            throw new DuplicateResourceException("Contact email already exists");
         }
 
         SellerProfile seller = new SellerProfile();
@@ -52,7 +54,7 @@ public class SellerProfileService {
         sellerProfileRepository.findByEmailIgnoreCase(request.contactEmail())
                 .filter(existing -> !existing.getId().equals(id))
                 .ifPresent(existing -> {
-                    throw new IllegalArgumentException("Contact email already exists");
+                    throw new DuplicateResourceException("Contact email already exists");
                 });
 
         seller.setShopName(request.shopName());
@@ -74,7 +76,7 @@ public class SellerProfileService {
             sellerProfileRepository.findByEmailIgnoreCase(request.contactEmail())
                     .filter(existing -> !existing.getId().equals(id))
                     .ifPresent(existing -> {
-                        throw new IllegalArgumentException("Contact email already exists");
+                        throw new DuplicateResourceException("Contact email already exists");
                     });
             seller.setContactEmail(request.contactEmail());
         }
@@ -100,7 +102,7 @@ public class SellerProfileService {
 
     private SellerProfile getSellerOrThrow(Long id) {
         return sellerProfileRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Seller profile not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Seller profile not found"));
     }
 
     private SellerProfileResponse toResponse(SellerProfile seller) {
