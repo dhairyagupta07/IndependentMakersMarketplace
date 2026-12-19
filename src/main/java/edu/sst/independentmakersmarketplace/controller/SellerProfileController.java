@@ -49,7 +49,7 @@ public class SellerProfileController {
     @PatchMapping("/{id}")
     public ResponseEntity<SellerProfileResponse> patch(
             @PathVariable Long id,
-            @RequestBody SellerProfilePatchRequest request) {
+            @Valid @RequestBody SellerProfilePatchRequest request) {
 
         return ResponseEntity.ok(sellerProfileService.patch(id, request));
     }

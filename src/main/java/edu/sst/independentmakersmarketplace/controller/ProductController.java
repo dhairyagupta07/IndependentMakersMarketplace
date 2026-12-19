@@ -49,7 +49,7 @@ public class ProductController {
     @PatchMapping("/{id}")
     public ResponseEntity<ProductResponse> patch(
             @PathVariable Long id,
-            @RequestBody ProductPatchRequest request) {
+            @Valid @RequestBody ProductPatchRequest request) {
 
         return ResponseEntity.ok(productService.patch(id, request));
     }
