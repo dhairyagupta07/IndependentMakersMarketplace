@@ -1,15 +1,20 @@
+
 package edu.sst.independentmakersmarketplace.service;
 
 import edu.sst.independentmakersmarketplace.dto.*;
 import edu.sst.independentmakersmarketplace.entity.SellerProfile;
 import edu.sst.independentmakersmarketplace.repository.SellerProfileRepository;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import edu.sst.independentmakersmarketplace.exception.ResourceNotFoundException;
 import edu.sst.independentmakersmarketplace.exception.DuplicateResourceException;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.util.HashSet;
-import java.util.List;
 
 @Service
 @Transactional
@@ -36,11 +41,11 @@ public class SellerProfileService {
     }
 
     @Transactional(readOnly = true)
-    public List<SellerProfileResponse> findAll() {
-        return sellerProfileRepository.findAll()
-                .stream()
-                .map(this::toResponse)
-                .toList();
+    public SellerProfilePageResponse findAll(int page, int size) {
+        Pageable pageable = createPageable(page, size);
+        Page<SellerProfile> sellerPage = sellerProfileRepository.findAll(pageable);
+
+        return toPageResponse(sellerPage, page, size);
     }
 
     @Transactional(readOnly = true)
@@ -93,11 +98,39 @@ public class SellerProfileService {
     }
 
     @Transactional(readOnly = true)
-    public List<SellerProfileResponse> searchByTag(String tag) {
-        return sellerProfileRepository.findDistinctByTag(tag)
-                .stream()
-                .map(this::toResponse)
-                .toList();
+    public SellerProfilePageResponse searchByTag(String tag, int page, int size) {
+        Pageable pageable = createPageable(page, size);
+        Page<SellerProfile> sellerPage =
+                sellerProfileRepository.findDistinctByTag(tag, pageable);
+
+        return toPageResponse(sellerPage, page, size);
+    }
+
+    private Pageable createPageable(int page, int size) {
+        return PageRequest.of(
+                page,
+                size,
+                Sort.by(Sort.Direction.ASC, "id")
+        );
+    }
+
+    private SellerProfilePageResponse toPageResponse(
+            Page<SellerProfile> sellerPage,
+            int page,
+            int size
+    ) {
+        return new SellerProfilePageResponse(
+                sellerPage.getContent()
+                        .stream()
+                        .map(this::toResponse)
+                        .toList(),
+                page,
+                size,
+                sellerPage.getTotalElements(),
+                sellerPage.getTotalPages(),
+                sellerPage.getTotalElements() == 0 || sellerPage.isFirst(),
+                sellerPage.getTotalElements() == 0 || sellerPage.isLast()
+        );
     }
 
     private SellerProfile getSellerOrThrow(Long id) {

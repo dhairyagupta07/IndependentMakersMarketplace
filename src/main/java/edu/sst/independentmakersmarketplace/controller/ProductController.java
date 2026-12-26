@@ -6,6 +6,8 @@ import edu.sst.independentmakersmarketplace.service.ProductService;
 import edu.sst.independentmakersmarketplace.validation.TrimmedLength;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 
@@ -13,8 +15,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.List;
 
 @RestController
 @Validated
@@ -36,8 +36,11 @@ public class ProductController {
     }
 
     @GetMapping
-    public ResponseEntity<List<ProductResponse>> findAll() {
-        return ResponseEntity.ok(productService.findAll());
+    public ResponseEntity<ProductPageResponse> findAll(
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
+
+        return ResponseEntity.ok(productService.findAll(page, size));
     }
 
     @GetMapping("/{id}")
@@ -64,20 +67,26 @@ public class ProductController {
     }
 
     @GetMapping("/search")
-    public ResponseEntity<List<ProductResponse>> searchByTag(
+    public ResponseEntity<ProductPageResponse> searchByTag(
             @RequestParam
             @NotBlank(message = "Tag must not be blank")
             @TrimmedLength(min = 1, max = 40,
                     message = "Tag must be between 1 and 40 characters after trimming")
-            String tag) {
+            String tag,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
 
-        return ResponseEntity.ok(productService.searchByTag(tag));
+        return ResponseEntity.ok(productService.searchByTag(tag, page, size));
     }
 
     @GetMapping("/by-owner/{ownerId}")
-    public ResponseEntity<List<ProductResponse>> findByOwnerId(
-            @PathVariable @Positive Long ownerId) {
+    public ResponseEntity<ProductPageResponse> findByOwnerId(
+            @PathVariable @Positive Long ownerId,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
 
-        return ResponseEntity.ok(productService.findByOwnerId(ownerId));
+        return ResponseEntity.ok(
+                productService.findByOwnerId(ownerId, page, size)
+        );
     }
 }

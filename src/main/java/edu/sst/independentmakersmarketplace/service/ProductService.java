@@ -1,3 +1,4 @@
+
 package edu.sst.independentmakersmarketplace.service;
 
 import edu.sst.independentmakersmarketplace.dto.*;
@@ -5,12 +6,16 @@ import edu.sst.independentmakersmarketplace.entity.Product;
 import edu.sst.independentmakersmarketplace.entity.SellerProfile;
 import edu.sst.independentmakersmarketplace.repository.ProductRepository;
 import edu.sst.independentmakersmarketplace.repository.SellerProfileRepository;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import edu.sst.independentmakersmarketplace.exception.ResourceNotFoundException;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.util.HashSet;
-import java.util.List;
 
 @Service
 @Transactional
@@ -40,11 +45,11 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
-    public List<ProductResponse> findAll() {
-        return productRepository.findAll()
-                .stream()
-                .map(this::toResponse)
-                .toList();
+    public ProductPageResponse findAll(int page, int size) {
+        Pageable pageable = createPageable(page, size);
+        Page<Product> productPage = productRepository.findAll(pageable);
+
+        return toPageResponse(productPage, page, size);
     }
 
     @Transactional(readOnly = true)
@@ -87,21 +92,48 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
-    public List<ProductResponse> searchByTag(String tag) {
-        return productRepository.findDistinctByTag(tag)
-                .stream()
-                .map(this::toResponse)
-                .toList();
+    public ProductPageResponse searchByTag(String tag, int page, int size) {
+        Pageable pageable = createPageable(page, size);
+        Page<Product> productPage = productRepository.findDistinctByTag(tag, pageable);
+
+        return toPageResponse(productPage, page, size);
     }
 
     @Transactional(readOnly = true)
-    public List<ProductResponse> findByOwnerId(Long ownerId) {
+    public ProductPageResponse findByOwnerId(Long ownerId, int page, int size) {
         getOwnerOrThrow(ownerId);
 
-        return productRepository.findByOwner_Id(ownerId)
-                .stream()
-                .map(this::toResponse)
-                .toList();
+        Pageable pageable = createPageable(page, size);
+        Page<Product> productPage = productRepository.findByOwner_Id(ownerId, pageable);
+
+        return toPageResponse(productPage, page, size);
+    }
+
+    private Pageable createPageable(int page, int size) {
+        return PageRequest.of(
+                page,
+                size,
+                Sort.by(Sort.Direction.ASC, "id")
+        );
+    }
+
+    private ProductPageResponse toPageResponse(
+            Page<Product> productPage,
+            int page,
+            int size
+    ) {
+        return new ProductPageResponse(
+                productPage.getContent()
+                        .stream()
+                        .map(this::toResponse)
+                        .toList(),
+                page,
+                size,
+                productPage.getTotalElements(),
+                productPage.getTotalPages(),
+                productPage.getTotalElements() == 0 || productPage.isFirst(),
+                productPage.getTotalElements() == 0 || productPage.isLast()
+        );
     }
 
     private SellerProfile getOwnerOrThrow(Long ownerId) {
