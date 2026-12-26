@@ -1,6 +1,8 @@
 # Independent Makers Marketplace
 
-A RESTful backend application built using Spring Boot and PostgreSQL for an online marketplace where independent makers can register their shops and list handmade products.
+A RESTful backend application built using **Spring Boot and PostgreSQL** for an online marketplace where independent makers can register their shops and list handmade products.
+
+This project implements seller profile management, product listing management, request validation, database-level pagination, and centralized exception handling.
 
 ## Tech Stack
 
@@ -23,6 +25,7 @@ src/main/java/edu/sst/independentmakersmarketplace/
 ├── exception/
 ├── repository/
 ├── service/
+├── validation/
 └── IndependentMakersMarketplaceApplication.java
 
 src/main/resources/
@@ -32,30 +35,36 @@ src/main/resources/
 ## Features
 
 ### Seller Profiles
+
 - Create seller profiles.
-- Retrieve all seller profiles.
+- Retrieve all seller profiles with pagination.
 - Retrieve a seller by ID.
 - Replace seller information using PUT.
 - Partially update seller information using PATCH.
 - Search sellers using tags.
-- Prevent duplicate contact emails.
+- Enforce unique contact emails at the database level.
 
 ### Product Listings
+
 - Create product listings.
-- Retrieve all products.
+- Retrieve all products with pagination.
 - Retrieve products by ID.
 - Replace product information using PUT.
 - Partially update product information using PATCH.
-- Search products using tags.
-- Retrieve products belonging to a particular seller.
+- Search products using tags with pagination.
+- Retrieve products belonging to a particular seller with pagination.
 - Validate seller ownership when creating or updating products.
 
 ### Additional Features
+
 - PostgreSQL database integration.
 - Automatic entity ID generation.
 - Case-insensitive email and tag searches.
-- Request validation.
+- Request validation using Jakarta Bean Validation.
+- Custom validation for trimmed string lengths.
+- Database-level pagination and ID-based sorting.
 - Centralized exception handling.
+- Consistent JSON error responses.
 - Appropriate HTTP status codes.
 - Persistent database records.
 
@@ -64,7 +73,7 @@ src/main/resources/
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/dhairyagupta07/IndependentMakersMarketplace
+git clone https://github.com/dhairyagupta07/IndependentMakersMarketplace.git
 cd IndependentMakersMarketplace
 ```
 
@@ -86,9 +95,9 @@ The repository includes an example configuration file:
 
 Copy this file and rename the copy to:
 
-`application.properties`
+`src/main/resources/application.properties`
 
-The example configuration:
+Example configuration:
 
 ```properties
 spring.application.name=independent-makers-marketplace
@@ -123,18 +132,20 @@ Using the Maven wrapper on Windows:
 
 The application runs at:
 
-```text
-http://localhost:8080
-```
+`http://localhost:8080`
 
 ## API Documentation
+
+All endpoints use the base URL:
+
+`http://localhost:8080`
 
 ### Seller Profile APIs
 
 | Method | Endpoint | Description |
 |---|---|---|
 | POST | `/api/profiles` | Create seller |
-| GET | `/api/profiles` | Retrieve all sellers |
+| GET | `/api/profiles` | Retrieve sellers with pagination |
 | GET | `/api/profiles/{id}` | Retrieve seller by ID |
 | PUT | `/api/profiles/{id}` | Replace seller |
 | PATCH | `/api/profiles/{id}` | Partially update seller |
@@ -145,12 +156,59 @@ http://localhost:8080
 | Method | Endpoint | Description |
 |---|---|---|
 | POST | `/api/listings` | Create product |
-| GET | `/api/listings` | Retrieve all products |
+| GET | `/api/listings` | Retrieve products with pagination |
 | GET | `/api/listings/{id}` | Retrieve product by ID |
 | PUT | `/api/listings/{id}` | Replace product |
 | PATCH | `/api/listings/{id}` | Partially update product |
 | GET | `/api/listings/search?tag={tag}` | Search products by tag |
 | GET | `/api/listings/by-owner/{ownerId}` | Retrieve products by seller |
+
+## Pagination
+
+All collection endpoints support pagination through query parameters.
+
+| Parameter | Default | Constraints |
+|---|---:|---|
+| `page` | 0 | Minimum 0 |
+| `size` | 10 | Minimum 1, maximum 100 |
+
+Example requests:
+
+```http
+GET /api/profiles?page=0&size=5
+GET /api/listings?page=1&size=10
+GET /api/profiles/search?tag=ceramics&page=0&size=5
+GET /api/listings/search?tag=handmade&page=0&size=10
+GET /api/listings/by-owner/1?page=0&size=5
+```
+
+### Paginated Response Format
+
+Collection endpoints return the following structure:
+
+```json
+{
+  "content": [],
+  "page": 0,
+  "size": 10,
+  "totalElements": 0,
+  "totalPages": 0,
+  "first": true,
+  "last": true
+}
+```
+
+- `content`: Records on the requested page.
+- `page`: Current zero-based page number.
+- `size`: Requested page size.
+- `totalElements`: Total number of matching records.
+- `totalPages`: Total number of available pages.
+- `first`: Whether this is the first page.
+- `last`: Whether this is the last page.
+
+An out-of-range page returns HTTP 200 with an empty `content` array and accurate pagination metadata.
+
+Results are sorted by ID in ascending order.
 
 ## Example Requests
 
@@ -180,15 +238,60 @@ http://localhost:8080
 }
 ```
 
+## Request Validation
+
+The application validates incoming requests before performing database operations.
+
+| Field | Validation rules |
+|---|---|
+| Shop name | Required, 2–100 characters after trimming |
+| Contact email | Required, valid email, maximum 254 characters |
+| Shop description | Required, 5–1000 characters after trimming |
+| Product name | Required, 2–100 characters after trimming |
+| Product description | Required, 5–1000 characters after trimming |
+| Tags | Required for create/replace, maximum 10 entries |
+| Individual tag | Nonblank, 1–40 characters after trimming |
+| Owner ID | Required and positive |
+
+Invalid requests return HTTP 400 without modifying stored data.
+
 ## PUT vs PATCH
 
 - **PUT:** Replaces the complete editable resource state.
-- **PATCH:** Updates only the supplied non-null fields.
-- For PATCH requests, null or omitted fields are treated as unchanged.
-- An empty tags array clears the existing tags.
-- PATCH requests validate supplied non-null fields.
+- **PATCH:** Updates only the supplied fields.
+- Omitted PATCH fields remain unchanged.
+- Explicit `null` values for supplied required fields are rejected.
+- An empty PATCH object `{}` is accepted as a no-op.
+- An empty tags array `[]` clears the existing tags.
+- Supplied PATCH fields are validated before updating the resource.
 
-## HTTP Status Codes
+## Exception Handling
+
+The application uses centralized exception handling through `@RestControllerAdvice`.
+
+Custom exceptions include:
+
+- `SellerProfileNotFoundException`
+- `ProductNotFoundException`
+- `DuplicateSellerProfileEmailException`
+- `InvalidRequestException`
+
+### Standard Error Response
+
+All handled API errors follow a consistent structure:
+
+```json
+{
+  "status": 404,
+  "message": "Product not found with ID: 999999",
+  "path": "/api/listings/999999",
+  "errors": {}
+}
+```
+
+For validation errors, the `errors` object contains the relevant field or parameter names and their messages.
+
+### HTTP Status Codes
 
 | Status | Meaning |
 |---|---|
@@ -196,24 +299,33 @@ http://localhost:8080
 | 201 | Resource successfully created |
 | 400 | Invalid request or validation failure |
 | 404 | Requested resource or seller not found |
+| 405 | HTTP method not supported |
 | 409 | Duplicate seller contact email |
+| 415 | Unsupported media type |
+| 500 | Unexpected internal server error |
+
+Unexpected server errors return a safe error message without exposing internal implementation details. Full exception details are logged server-side.
 
 ## Verification
 
-The following operations were tested:
+The following functionality has been implemented and tested:
 
 - Seller creation and retrieval.
 - Product creation and retrieval.
 - Product lookup by seller.
 - Case-insensitive tag search.
 - PUT and PATCH operations.
-- Invalid request validation.
+- Request validation.
 - Duplicate seller email handling.
 - Missing resource and owner handling.
-- Empty search results.
+- Database-level pagination.
+- Empty search results and out-of-range pages.
+- Invalid pagination parameters.
 - Clearing tags through PATCH.
+- Malformed JSON handling.
+- Consistent global exception responses.
 - Database persistence after application restart.
 
 ## Author
 
-Developed as part of the Spring Boot Lab 02 project: Independent Makers Marketplace.
+Developed as part of the Spring Boot Lab 03 project: Independent Makers Marketplace.
