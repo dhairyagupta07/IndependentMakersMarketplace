@@ -1,16 +1,23 @@
+
 package edu.sst.independentmakersmarketplace.controller;
 
 import edu.sst.independentmakersmarketplace.dto.*;
 import edu.sst.independentmakersmarketplace.service.ProductService;
+import edu.sst.independentmakersmarketplace.validation.TrimmedLength;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
+@Validated
 @RequestMapping("/api/listings")
 public class ProductController {
 
@@ -34,13 +41,15 @@ public class ProductController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ProductResponse> findById(@PathVariable Long id) {
+    public ResponseEntity<ProductResponse> findById(
+            @PathVariable @Positive Long id) {
+
         return ResponseEntity.ok(productService.findById(id));
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<ProductResponse> replace(
-            @PathVariable Long id,
+            @PathVariable @Positive Long id,
             @Valid @RequestBody ProductReplaceRequest request) {
 
         return ResponseEntity.ok(productService.replace(id, request));
@@ -48,7 +57,7 @@ public class ProductController {
 
     @PatchMapping("/{id}")
     public ResponseEntity<ProductResponse> patch(
-            @PathVariable Long id,
+            @PathVariable @Positive Long id,
             @Valid @RequestBody ProductPatchRequest request) {
 
         return ResponseEntity.ok(productService.patch(id, request));
@@ -56,14 +65,18 @@ public class ProductController {
 
     @GetMapping("/search")
     public ResponseEntity<List<ProductResponse>> searchByTag(
-            @RequestParam String tag) {
+            @RequestParam
+            @NotBlank(message = "Tag must not be blank")
+            @TrimmedLength(min = 1, max = 40,
+                    message = "Tag must be between 1 and 40 characters after trimming")
+            String tag) {
 
         return ResponseEntity.ok(productService.searchByTag(tag));
     }
 
     @GetMapping("/by-owner/{ownerId}")
     public ResponseEntity<List<ProductResponse>> findByOwnerId(
-            @PathVariable Long ownerId) {
+            @PathVariable @Positive Long ownerId) {
 
         return ResponseEntity.ok(productService.findByOwnerId(ownerId));
     }
