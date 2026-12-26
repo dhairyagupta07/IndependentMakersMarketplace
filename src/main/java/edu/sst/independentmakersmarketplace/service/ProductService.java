@@ -1,4 +1,3 @@
-
 package edu.sst.independentmakersmarketplace.service;
 
 import edu.sst.independentmakersmarketplace.dto.*;
@@ -6,7 +5,8 @@ import edu.sst.independentmakersmarketplace.entity.Product;
 import edu.sst.independentmakersmarketplace.entity.SellerProfile;
 import edu.sst.independentmakersmarketplace.repository.ProductRepository;
 import edu.sst.independentmakersmarketplace.repository.SellerProfileRepository;
-import edu.sst.independentmakersmarketplace.exception.ResourceNotFoundException;
+import edu.sst.independentmakersmarketplace.exception.ProductNotFoundException;
+import edu.sst.independentmakersmarketplace.exception.SellerProfileNotFoundException;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -138,12 +138,20 @@ public class ProductService {
 
     private SellerProfile getOwnerOrThrow(Long ownerId) {
         return sellerProfileRepository.findById(ownerId)
-                .orElseThrow(() -> new ResourceNotFoundException("Seller profile not found"));
+                .orElseThrow(() ->
+                        new SellerProfileNotFoundException(
+                                "Seller profile not found with ID: " + ownerId
+                        )
+                );
     }
 
     private Product getProductOrThrow(Long id) {
         return productRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
+                .orElseThrow(() ->
+                        new ProductNotFoundException(
+                                "Product not found with ID: " + id
+                        )
+                );
     }
 
     private ProductResponse toResponse(Product product) {

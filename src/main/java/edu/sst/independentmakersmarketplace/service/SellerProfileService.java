@@ -1,12 +1,12 @@
-
 package edu.sst.independentmakersmarketplace.service;
 
 import edu.sst.independentmakersmarketplace.dto.*;
 import edu.sst.independentmakersmarketplace.entity.SellerProfile;
 import edu.sst.independentmakersmarketplace.repository.SellerProfileRepository;
-import edu.sst.independentmakersmarketplace.exception.ResourceNotFoundException;
-import edu.sst.independentmakersmarketplace.exception.DuplicateResourceException;
+import edu.sst.independentmakersmarketplace.exception.SellerProfileNotFoundException;
+import edu.sst.independentmakersmarketplace.exception.DuplicateSellerProfileEmailException;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -27,9 +27,7 @@ public class SellerProfileService {
     }
 
     public SellerProfileResponse create(SellerProfileCreateRequest request) {
-        if (sellerProfileRepository.findByEmailIgnoreCase(request.contactEmail()).isPresent()) {
-            throw new DuplicateResourceException("Contact email already exists");
-        }
+        checkDuplicateEmail(request.contactEmail(), null);
 
         SellerProfile seller = new SellerProfile();
         seller.setShopName(request.shopName());
@@ -37,7 +35,7 @@ public class SellerProfileService {
         seller.setShopDescription(request.shopDescription());
         seller.setTags(request.tags() == null ? new HashSet<>() : new HashSet<>(request.tags()));
 
-        return toResponse(sellerProfileRepository.save(seller));
+        return saveSeller(seller);
     }
 
     @Transactional(readOnly = true)
@@ -56,18 +54,14 @@ public class SellerProfileService {
     public SellerProfileResponse replace(Long id, SellerProfileReplaceRequest request) {
         SellerProfile seller = getSellerOrThrow(id);
 
-        sellerProfileRepository.findByEmailIgnoreCase(request.contactEmail())
-                .filter(existing -> !existing.getId().equals(id))
-                .ifPresent(existing -> {
-                    throw new DuplicateResourceException("Contact email already exists");
-                });
+        checkDuplicateEmail(request.contactEmail(), id);
 
         seller.setShopName(request.shopName());
         seller.setContactEmail(request.contactEmail());
         seller.setShopDescription(request.shopDescription());
         seller.setTags(request.tags() == null ? new HashSet<>() : new HashSet<>(request.tags()));
 
-        return toResponse(sellerProfileRepository.save(seller));
+        return saveSeller(seller);
     }
 
     public SellerProfileResponse patch(Long id, SellerProfilePatchRequest request) {
@@ -78,11 +72,7 @@ public class SellerProfileService {
         }
 
         if (request.contactEmail() != null) {
-            sellerProfileRepository.findByEmailIgnoreCase(request.contactEmail())
-                    .filter(existing -> !existing.getId().equals(id))
-                    .ifPresent(existing -> {
-                        throw new DuplicateResourceException("Contact email already exists");
-                    });
+            checkDuplicateEmail(request.contactEmail(), id);
             seller.setContactEmail(request.contactEmail());
         }
 
@@ -94,7 +84,7 @@ public class SellerProfileService {
             seller.setTags(new HashSet<>(request.tags()));
         }
 
-        return toResponse(sellerProfileRepository.save(seller));
+        return saveSeller(seller);
     }
 
     @Transactional(readOnly = true)
@@ -104,6 +94,26 @@ public class SellerProfileService {
                 sellerProfileRepository.findDistinctByTag(tag, pageable);
 
         return toPageResponse(sellerPage, page, size);
+    }
+
+    private void checkDuplicateEmail(String email, Long currentSellerId) {
+        sellerProfileRepository.findByEmailIgnoreCase(email)
+                .filter(existing -> !existing.getId().equals(currentSellerId))
+                .ifPresent(existing -> {
+                    throw new DuplicateSellerProfileEmailException(
+                            "Contact email already exists: " + email
+                    );
+                });
+    }
+
+    private SellerProfileResponse saveSeller(SellerProfile seller) {
+        try {
+            return toResponse(sellerProfileRepository.saveAndFlush(seller));
+        } catch (DataIntegrityViolationException exception) {
+            throw new DuplicateSellerProfileEmailException(
+                    "Contact email already exists"
+            );
+        }
     }
 
     private Pageable createPageable(int page, int size) {
@@ -135,7 +145,11 @@ public class SellerProfileService {
 
     private SellerProfile getSellerOrThrow(Long id) {
         return sellerProfileRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Seller profile not found"));
+                .orElseThrow(() ->
+                        new SellerProfileNotFoundException(
+                                "Seller profile not found with ID: " + id
+                        )
+                );
     }
 
     private SellerProfileResponse toResponse(SellerProfile seller) {
